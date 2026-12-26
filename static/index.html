@@ -1,0 +1,1021 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Amit Chef — Nepali + Indian AI Chef</title>
+<style>
+  :root {
+    --bg-gradient: linear-gradient(180deg, #0f172a 0%, #1e1b4b 50%, #312e81 100%);
+    --panel: rgba(255, 255, 255, 0.06);
+    --panel-border: rgba(255, 255, 255, 0.12);
+    --text: #f8fafc;
+    --muted: #cbd5e1;
+    --accent: #818cf8;
+    --accent-hover: #a5b4fc;
+    --user-bg: #4f46e5;
+    --assistant-bg: rgba(255, 255, 255, 0.08);
+    --assistant-text: #f8fafc;
+    --danger: #ef4444;
+    --snow: rgba(255, 255, 255, 0.6);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg-gradient);
+    color: var(--text);
+    overflow: hidden;
+    margin: 0;
+  }
+
+  /* ---------- Snowflakes ---------- */
+  .snowflake {
+    position: fixed;
+    top: -10px;
+    background: var(--snow);
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: 10;
+    animation: fall linear infinite;
+  }
+  @keyframes fall {
+    to { transform: translateY(110vh) translateX(var(--tx)); }
+  }
+
+  /* ---------- Layout ---------- */
+  .app { display: flex; height: 100vh; position: relative; z-index: 20; }
+
+  /* ---------- Sidebar ---------- */
+  .sidebar {
+    width: 280px;
+    background: rgba(15, 23, 42, 0.7);
+    backdrop-filter: blur(12px);
+    border-right: 1px solid var(--panel-border);
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+  }
+  .sidebar-header {
+    padding: 18px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    border-bottom: 1px solid var(--panel-border);
+  }
+  .sidebar-logo {
+    font-weight: 700;
+    font-size: 1.15rem;
+    letter-spacing: -0.5px;
+    background: linear-gradient(90deg, #818cf8, #c4b5fd);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .sidebar-desc { font-size: 0.7rem; color: var(--muted); margin-top: 2px; }
+  .btn-new {
+    margin: 14px 16px;
+    width: calc(100% - 32px);
+    padding: 11px 14px;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid var(--panel-border);
+    color: var(--text);
+    border-radius: 10px;
+    font-size: 0.9rem;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    transition: all 0.2s;
+  }
+  .btn-new:hover { background: rgba(129, 140, 248, 0.2); border-color: var(--accent); color: var(--accent-hover); }
+  .btn-new:active { transform: scale(0.97); }
+  .btn-pantry { margin-top: -6px; border-color: rgba(129,140,248,0.28); color: #e0e7ff; }
+  .btn-pantry:hover { background: rgba(129,140,248,0.16); }
+
+  .sessions-list { flex: 1; overflow-y: auto; padding: 6px 0; }
+  .session-item {
+    padding: 11px 16px;
+    cursor: pointer;
+    display: flex; align-items: center; gap: 10px;
+    border-bottom: 1px solid rgba(255,255,255,0.03);
+    transition: all 0.15s;
+    position: relative;
+  }
+  .session-item:hover { background: rgba(255,255,255,0.06); }
+  .session-item.active {
+    background: linear-gradient(90deg, rgba(129, 140, 248, 0.15), transparent);
+    border-left: 3px solid var(--accent);
+  }
+  .session-title {
+    font-size: 0.88rem;
+    font-weight: 500;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    flex: 1;
+    color: var(--text);
+  }
+  .session-time { font-size: 0.68rem; color: var(--muted); white-space: nowrap; }
+  .session-actions { opacity: 0; display: flex; gap: 6px; margin-left: 8px; }
+  .session-item:hover .session-actions { opacity: 1; }
+  .icon-btn {
+    background: rgba(255,255,255,0.1);
+    border: 1px solid var(--panel-border);
+    color: var(--muted);
+    width: 28px; height: 28px;
+    border-radius: 7px;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center; font-size: 0.85rem;
+  }
+  .icon-btn:hover { background: rgba(255,255,255,0.2); color: var(--text); }
+  .icon-btn.delete:hover { color: var(--danger); border-color: var(--danger); }
+
+  /* ---------- Main Panel ---------- */
+  .main { flex: 1; min-width: 0; display: flex; flex-direction: column; background: rgba(15, 23, 42, 0.3); }
+  .topbar {
+    height: 56px;
+    border-bottom: 1px solid var(--panel-border);
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 24px; background: rgba(15, 23, 42, 0.5);
+    backdrop-filter: blur(8px);
+  }
+  .topbar-left { display: flex; align-items: center; gap: 12px; }
+  .topbar-title { font-weight: 600; font-size: 1rem; color: var(--text); }
+  .topbar-sub { font-size: 0.72rem; color: var(--muted); }
+  .topbar-right { display: flex; gap: 8px; align-items: center; }
+  .icon-top {
+    background: rgba(255,255,255,0.08);
+    border: 1px solid var(--panel-border);
+    color: var(--text);
+    width: 34px; height: 34px; border-radius: 9px;
+    cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 0.9rem;
+  }
+  .icon-top:hover { background: rgba(255,255,255,0.18); }
+
+  .chat-area { flex: 1; min-width: 0; overflow-y: auto; padding: 26px; display: flex; flex-direction: column; gap: 18px; }
+  .empty-state {
+    flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--muted); text-align: center;
+  }
+  .empty-state h2 { color: var(--text); margin-bottom: 8px; font-weight: 500; font-size: 1.25rem; }
+  .empty-state p { max-width: 340px; line-height: 1.7; font-size: 0.95rem; margin-bottom: 16px; }
+  .empty-hint { margin-top: 10px; font-size: 0.82rem; color: var(--muted); background: rgba(255,255,255,0.05); padding: 10px 14px; border-radius: 8px; border: 1px solid var(--panel-border); }
+
+  .msg { display: flex; gap: 12px; max-width: 700px; min-width: 0; animation: fadeIn 0.25s ease; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+  .msg.user { flex-direction: row-reverse; margin-left: auto; }
+  .msg.assistant { margin-right: auto; }
+  .avatar {
+    width: 34px; height: 34px; border-radius: 10px; display: flex; align-items: center; justify-content: center;
+    font-weight: 700; font-size: 0.85rem; flex-shrink: 0; box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+  }
+  .msg.user .avatar { background: linear-gradient(135deg, #4f46e5, #818cf8); color: #fff; }
+  .msg.assistant .avatar { background: linear-gradient(135deg, #818cf8, #c4b5fd); color: #0f172a; }
+  .bubble {
+    padding: 11px 16px; border-radius: 12px; font-size: 0.95rem; line-height: 1.65;
+    max-width: 100%; word-wrap: break-word;
+  }
+  .msg.user .bubble { background: linear-gradient(135deg, #4f46e5, #6366f1); color: #fff; border-bottom-right-radius: 2px; box-shadow: 0 4px 14px rgba(79, 70, 229, 0.35); }
+  .msg.assistant .bubble { background: rgba(255,255,255,0.07); color: var(--assistant-text); border: 1px solid rgba(255,255,255,0.12); border-bottom-left-radius: 2px; box-shadow: 0 4px 14px rgba(0,0,0,0.2); backdrop-filter: blur(6px); }
+  .bubble p { margin: 0 0 10px 0; }
+  .bubble p:last-child { margin-bottom: 0; }
+  .bubble strong { color: #a5b4fc; }
+  .bubble code { background: rgba(0,0,0,0.25); padding: 2px 6px; border-radius: 5px; font-family: ui-monospace, SFMono-Regular, monospace; font-size: 0.85em; color: #fbbf24; }
+  .bubble pre { background: rgba(0,0,0,0.35); color: #e2e8f0; padding: 14px 18px; border-radius: 10px; overflow-x: auto; font-family: ui-monospace, SFMono-Regular, monospace; font-size: 0.85rem; margin: 12px 0; border: 1px solid rgba(255,255,255,0.08); }
+  .bubble pre code { background: transparent; padding: 0; color: inherit; }
+  .bubble ul, .bubble ol { margin: 8px 0 8px 20px; padding: 0; }
+  .bubble li { margin: 5px 0; padding-left: 2px; }
+  .bubble li::marker { color: #a5b4fc; }
+  .bubble a { color: #818cf8; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 2px; }
+  .bubble .md-h { margin: 10px 0 6px; font-size: 0.98rem; font-weight: 700; color: #f1f5f9; letter-spacing: -0.2px; }
+  .bubble .md-h:first-child { margin-top: 2px; }
+  .bubble .md-list { margin: 6px 0 8px 20px; }
+  .bubble .md-ol { margin-left: 22px; }
+  .bubble .md-quote {
+    margin: 8px 0; padding: 8px 12px; border-left: 3px solid #818cf8;
+    background: rgba(129,140,248,0.08); border-radius: 0 8px 8px 0; color: #e2e8f0;
+  }
+  .bubble .md-hr { border: none; border-top: 1px solid rgba(255,255,255,0.12); margin: 10px 0; }
+  .bubble h3, .bubble h4 { margin: 10px 0 6px; }
+  .msg > div:last-child { min-width: 0; }
+  .md-table-wrap {
+    max-width: 100%; overflow-x: auto; margin: 12px 0; border: 1px solid var(--panel-border);
+    border-radius: 10px; background: rgba(15, 23, 42, 0.42);
+  }
+  .md-table { width: 100%; min-width: 520px; border-collapse: separate; border-spacing: 0; font-size: 0.88rem; }
+  .md-table th, .md-table td { padding: 10px 12px; text-align: left; vertical-align: top; border-bottom: 1px solid rgba(255,255,255,0.08); }
+  .md-table th { color: #e0e7ff; background: rgba(129,140,248,0.16); font-weight: 700; white-space: nowrap; }
+  .md-table td { color: #e2e8f0; }
+  .md-table tbody tr:nth-child(even) { background: rgba(255,255,255,0.035); }
+  .md-table tbody tr:last-child td { border-bottom: 0; }
+  .md-table th:first-child, .md-table td:first-child {
+    position: sticky; left: 0; background: #1e293b; border-right: 1px solid rgba(255,255,255,0.08);
+  }
+  .md-table th:first-child { z-index: 1; background: #30375e; }
+  .md-table .align-center { text-align: center; }
+  .md-table .align-right { text-align: right; }
+
+  .pantry-dialog {
+    width: min(820px, calc(100vw - 28px)); max-height: 90dvh; padding: 0; overflow: hidden;
+    border: 1px solid var(--panel-border); border-radius: 18px; margin: auto;
+    background: #111a35; color: var(--text); box-shadow: 0 24px 80px rgba(0,0,0,0.55);
+  }
+  .pantry-dialog[open] { display: flex; flex-direction: column; }
+  .pantry-dialog::backdrop { background: rgba(2,6,23,0.72); backdrop-filter: blur(5px); }
+  .pantry-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; padding: 22px 24px 16px; border-bottom: 1px solid var(--panel-border); }
+  .pantry-header h2 { font-size: 1.25rem; margin-bottom: 4px; }
+  .pantry-header p { color: var(--muted); font-size: 0.86rem; line-height: 1.5; }
+  .pantry-close { flex: 0 0 36px; width: 36px; height: 36px; border: 1px solid var(--panel-border); border-radius: 10px; background: rgba(255,255,255,0.06); color: var(--text); cursor: pointer; }
+  .pantry-form { flex: 1; min-height: 0; padding: 20px 24px 24px; overflow-y: auto; }
+  .pantry-label { display: block; margin-bottom: 8px; font-size: 0.9rem; font-weight: 650; color: #e0e7ff; }
+  .pantry-ingredients {
+    width: 100%; min-height: 88px; resize: vertical; padding: 12px 14px; border: 1px solid var(--panel-border);
+    border-radius: 11px; background: rgba(0,0,0,0.22); color: var(--text); font: inherit; line-height: 1.5; outline: none;
+  }
+  .pantry-ingredients:focus, .pantry-select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(129,140,248,0.14); }
+  .pantry-ingredients::placeholder { color: #94a3b8; }
+  .pantry-controls { display: grid; grid-template-columns: minmax(160px, 0.8fr) minmax(240px, 1.2fr) auto; align-items: end; gap: 12px; margin-top: 14px; }
+  .pantry-select-wrap { display: block; }
+  .pantry-select { width: 100%; height: 44px; padding: 0 12px; border: 1px solid var(--panel-border); border-radius: 10px; background: #1e293b; color: var(--text); font: inherit; outline: none; }
+  .pantry-toggle { display: flex; align-items: center; gap: 9px; min-height: 44px; color: var(--muted); font-size: 0.82rem; line-height: 1.35; cursor: pointer; }
+  .pantry-toggle input { width: 17px; height: 17px; accent-color: var(--accent); flex: 0 0 auto; }
+  .pantry-submit { height: 44px; padding: 0 16px; border: 0; border-radius: 10px; background: linear-gradient(135deg,#818cf8,#4f46e5); color: #fff; font-weight: 650; cursor: pointer; white-space: nowrap; }
+  .pantry-submit:hover { filter: brightness(1.12); }
+  .pantry-submit:disabled { opacity: 0.6; cursor: wait; }
+  .pantry-status { min-height: 22px; margin: 16px 0 10px; color: var(--muted); font-size: 0.86rem; }
+  .pantry-results { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 12px; }
+  .pantry-empty { grid-column: 1 / -1; padding: 20px; border: 1px dashed var(--panel-border); border-radius: 12px; color: var(--muted); text-align: center; }
+  .pantry-card { min-width: 0; padding: 16px; border: 1px solid var(--panel-border); border-radius: 13px; background: rgba(255,255,255,0.045); }
+  .pantry-card h3 { margin-bottom: 5px; font-size: 1rem; color: #f1f5f9; }
+  .pantry-meta { margin-bottom: 12px; color: #a5b4fc; font-size: 0.76rem; }
+  .pantry-match { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 6px; color: var(--muted); font-size: 0.76rem; }
+  .pantry-progress { height: 5px; margin-bottom: 12px; overflow: hidden; border-radius: 5px; background: rgba(255,255,255,0.1); }
+  .pantry-progress span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg,#34d399,#818cf8); }
+  .pantry-tags { display: flex; flex-wrap: wrap; gap: 5px; margin: 7px 0 10px; }
+  .pantry-tag { padding: 3px 8px; border-radius: 20px; font-size: 0.72rem; }
+  .pantry-tag-have { background: rgba(52,211,153,0.12); color: #a7f3d0; }
+  .pantry-tag-missing { background: rgba(251,191,36,0.12); color: #fde68a; }
+  .pantry-card-action { width: 100%; margin-top: 8px; padding: 9px 12px; border: 1px solid rgba(129,140,248,0.35); border-radius: 9px; background: rgba(129,140,248,0.12); color: #e0e7ff; font: inherit; font-size: 0.84rem; font-weight: 600; cursor: pointer; }
+  .pantry-card-action:hover { background: rgba(129,140,248,0.22); }
+
+  .msg-meta { font-size: 0.67rem; color: rgba(203,213,225,0.7); margin-top: 6px; padding: 0 4px; }
+  .msg.user .msg-meta { text-align: right; }
+  .msg.assistant .msg-meta { text-align: left; }
+
+  /* ---------- Input ---------- */
+  .input-wrap {
+    border-top: 1px solid var(--panel-border);
+    padding: 16px 24px; background: rgba(15, 23, 42, 0.4);
+    backdrop-filter: blur(8px);
+  }
+  .input-inner { display: flex; gap: 10px; align-items: flex-end; max-width: 700px; margin: 0 auto; }
+  textarea#userInput {
+    flex: 1; min-height: 46px; max-height: 180px; padding: 13px 18px; border: 1px solid var(--panel-border);
+    border-radius: 12px; background: rgba(0,0,0,0.25); color: var(--text); resize: none; font-family: inherit; font-size: 0.95rem; outline: none;
+  }
+  textarea#userInput:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(129, 140, 248, 0.15); }
+  textarea#userInput::placeholder { color: var(--muted); }
+  .btn-send {
+    background: linear-gradient(135deg, #818cf8, #4f46e5); color: #fff; border: none; width: 46px; height: 46px; border-radius: 12px;
+    cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 1.1rem; box-shadow: 0 4px 12px rgba(79, 70, 229, 0.3);
+  }
+  .btn-send:hover { background: linear-gradient(135deg, #a5b4fc, #6366f1); transform: translateY(-1px); }
+  .btn-send:active { transform: translateY(0); }
+  .btn-send:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
+  .btn-stop { background: var(--danger); color: #fff; width: 46px; height: 46px; border-radius: 12px; border: none; cursor: pointer; display: none; align-items: center; justify-content: center; }
+
+  /* ---------- Typing ---------- */
+  .typing { display: flex; gap: 12px; max-width: 700px; margin-right: auto; padding: 4px 0; }
+  .typing .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); animation: bounce 1.4s infinite both; }
+  .typing .dot:nth-child(2) { animation-delay: 0.2s; }
+  .typing .dot:nth-child(3) { animation-delay: 0.4s; }
+  @keyframes bounce { 0%,80%,100% { transform: scale(0.55); } 40% { transform: scale(1); } }
+
+  /* ---------- Responsive ---------- */
+  .btn-menu { display: none; }
+  @media (max-width: 768px) {
+    .sidebar { position: absolute; left: 0; top: 0; bottom: 0; width: 280px; transform: translateX(-100%); z-index: 50; transition: transform 0.2s; box-shadow: 6px 0 18px rgba(0,0,0,0.4); }
+    .sidebar.open { transform: translateX(0); }
+    .overlay { display: none; position: fixed; inset: 0; background: rgba(2, 6, 23, 0.5); z-index: 45; backdrop-filter: blur(4px); }
+    .overlay.open { display: block; }
+    .btn-menu { display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; border: 1px solid var(--panel-border); border-radius: 10px; background: rgba(255,255,255,0.08); color: var(--text); }
+    .msg { max-width: 88%; }
+  }
+  @media (max-width: 560px) {
+    .pantry-header { padding: 18px 18px 14px; }
+    .pantry-form { padding: 16px 18px 20px; }
+    .pantry-controls { grid-template-columns: 1fr; gap: 8px; }
+    .pantry-toggle { min-height: 34px; }
+    .pantry-submit { width: 100%; }
+  }
+
+  /* ---------- Scrollbar ---------- */
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: rgba(129, 140, 248, 0.3); border-radius: 4px; }
+  ::-webkit-scrollbar-thumb:hover { background: rgba(165, 180, 252, 0.5); }
+
+  /* ---------- Title badge ---------- */
+  .chat-title-badge {
+    display: inline-block; font-size: 0.72rem; font-weight: 600; color: #818cf8;
+    background: rgba(129, 140, 248, 0.12); border: 1px solid rgba(129, 140, 248, 0.25);
+    padding: 3px 10px; border-radius: 20px; margin-bottom: 10px;
+  }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <!-- Snowflakes container -->
+  <div id="snowContainer"></div>
+
+  <!-- Mobile overlay -->
+  <div class="overlay" id="overlay" onclick="closeSidebar()"></div>
+
+  <!-- Sidebar -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+      <div class="sidebar-logo">Amit Chef</div>
+      <span class="sidebar-desc">Nepali + Indian AI Chef</span>
+    </div>
+    <button class="btn-new" id="btnNew" onclick="newChat()">+ New chat</button>
+    <button class="btn-new btn-pantry" id="btnPantry" type="button">Pantry Mode</button>
+    <div class="sessions-list" id="sessionsList"></div>
+  </aside>
+
+  <!-- Main -->
+  <div class="main">
+    <div class="topbar">
+      <button class="btn-menu" id="btnMenu" onclick="toggleSidebar()">☃️</button>
+      <div class="topbar-left">
+        <div class="topbar-title" id="currentTitle">New Chat</div>
+        <div class="topbar-sub" id="currentSub">Ask in English, Nepali, or Romanized Nepali</div>
+      </div>
+      <div class="topbar-right">
+        <button class="icon-top" id="btnClear" onclick="clearCurrent()" title="Clear chat">🗑</button>
+      </div>
+    </div>
+
+    <div class="chat-area" id="chatArea">
+      <div class="empty-state" id="emptyState">
+        <h2>❄️ Start a new conversation</h2>
+        <p>Ask me about Nepali or Indian dishes — ingredients, steps, or what goes wrong.</p>
+        <div class="empty-hint">Try: “k banauna milcha?”, “dal bhat vs dal chawal”, “potato tomato onion curry”</div>
+      </div>
+    </div>
+
+    <div class="input-wrap">
+      <div class="input-inner">
+        <textarea id="userInput" placeholder="Ask about a dish, ingredients, or a cooking problem..." rows="1" spellcheck="false"></textarea>
+        <button class="btn-send" id="btnSend" onclick="sendMessage()" title="Send">➤</button>
+        <button class="btn-stop" id="btnStop" onclick="stopGeneration()" title="Stop">■</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<dialog class="pantry-dialog" id="pantryDialog" aria-labelledby="pantryTitle">
+  <div class="pantry-header">
+    <div>
+      <h2 id="pantryTitle">Cook with what you have</h2>
+      <p>Enter ingredients and choose a meal. Suggestions are ranked by pantry match.</p>
+    </div>
+    <button class="pantry-close" id="pantryClose" type="button" aria-label="Close pantry mode">✕</button>
+  </div>
+  <form class="pantry-form" id="pantryForm">
+    <label class="pantry-label" for="pantryIngredients">Ingredients you have</label>
+    <textarea class="pantry-ingredients" id="pantryIngredients" name="ingredients" maxlength="500" required placeholder="For example: eggs, potatoes, onion, tomatoes"></textarea>
+    <div class="pantry-controls">
+      <label class="pantry-select-wrap">
+        <span class="pantry-label">Meal</span>
+        <select class="pantry-select" id="pantryMeal" name="meal_type">
+          <option value="any">Any meal</option>
+          <option value="breakfast">Breakfast</option>
+          <option value="lunch">Lunch</option>
+          <option value="dinner">Dinner</option>
+          <option value="snack">Snack</option>
+          <option value="dessert">Dessert</option>
+        </select>
+      </label>
+      <label class="pantry-toggle">
+        <input id="pantryUseOnly" name="use_only" type="checkbox">
+        <span>Use only what I have</span>
+      </label>
+      <button class="pantry-submit" id="pantrySubmit" type="submit">Find dishes</button>
+    </div>
+    <p class="pantry-status" id="pantryStatus" aria-live="polite"></p>
+    <div class="pantry-results" id="pantryResults"></div>
+  </form>
+</dialog>
+
+<script>
+  /* ---------- Snowflakes ---------- */
+  function createSnowflakes(count = 40) {
+    const container = document.getElementById('snowContainer');
+    for (let i = 0; i < count; i++) {
+      const flake = document.createElement('div');
+      flake.className = 'snowflake';
+      const size = Math.random() * 6 + 2;
+      flake.style.width = size + 'px';
+      flake.style.height = size + 'px';
+      flake.style.left = Math.random() * 100 + 'vw';
+      flake.style.animationDuration = (Math.random() * 3 + 2) + 's';
+      flake.style.animationDelay = (Math.random() * 5) + 's';
+      flake.style.opacity = Math.random() * 0.7 + 0.3;
+      flake.style.setProperty('--tx', (Math.random() * 100 - 50) + 'px');
+      container.appendChild(flake);
+    }
+  }
+  createSnowflakes();
+
+  /* ---------- State ---------- */
+  let currentSessionId = null;
+  let sessions = [];
+  let abortController = null;
+  let pantryRequestController = null;
+  let isGenerating = false;
+
+  const $ = (id) => document.getElementById(id);
+  const chatArea = $("chatArea");
+  const emptyState = $("emptyState");
+  const sessionsList = $("sessionsList");
+  const currentTitle = $("currentTitle");
+  const currentSub = $("currentSub");
+  const userInput = $("userInput");
+  const btnSend = $("btnSend");
+  const btnStop = $("btnStop");
+  const sidebar = $("sidebar");
+  const overlay = $("overlay");
+  const pantryDialog = $("pantryDialog");
+  const pantryForm = $("pantryForm");
+  const pantryIngredients = $("pantryIngredients");
+  const pantryMeal = $("pantryMeal");
+  const pantryUseOnly = $("pantryUseOnly");
+  const pantrySubmit = $("pantrySubmit");
+  const pantryStatus = $("pantryStatus");
+  const pantryResults = $("pantryResults");
+
+  /* ---------- Init ---------- */
+  async function init() {
+    await loadSessions();
+    if (sessions.length > 0) {
+      selectSession(sessions[0].session_id);
+    } else {
+      showEmpty();
+    }
+    setupInput();
+    setupPantry();
+  }
+
+  function setupInput() {
+    userInput.addEventListener("input", autoResize);
+    userInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        sendMessage();
+      }
+    });
+  }
+
+  function setupPantry() {
+    $("btnPantry").addEventListener("click", openPantryMode);
+    $("pantryClose").addEventListener("click", closePantryMode);
+    pantryDialog.addEventListener("close", () => {
+      if (pantryRequestController) pantryRequestController.abort();
+    });
+    pantryForm.addEventListener("submit", submitPantryForm);
+  }
+
+  function openPantryMode() {
+    if (isGenerating) stopGeneration();
+    closeSidebar();
+    pantryDialog.showModal();
+    pantryIngredients.focus();
+  }
+
+  function closePantryMode() {
+    if (pantryRequestController) pantryRequestController.abort();
+    if (pantryDialog.open) pantryDialog.close();
+  }
+
+  async function submitPantryForm(event) {
+    event.preventDefault();
+    const ingredients = pantryIngredients.value.trim();
+    if (!ingredients) {
+      pantryStatus.textContent = "Enter the ingredients you have.";
+      return;
+    }
+
+    if (pantryRequestController) pantryRequestController.abort();
+    const controller = new AbortController();
+    pantryRequestController = controller;
+    pantrySubmit.disabled = true;
+    pantryResults.replaceChildren();
+    pantryStatus.textContent = "Finding dishes that fit...";
+
+    try {
+      const response = await fetch("/pantry/suggest", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ingredients,
+          meal_type: pantryMeal.value,
+          use_only: pantryUseOnly.checked,
+        }),
+        signal: controller.signal,
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        if (location.protocol === "file:") {
+          throw new Error("Open Amit Chef through its web server; opening index.html directly cannot reach the recipe API.");
+        }
+        if (response.status === 404) {
+          throw new Error("This server does not have Pantry Mode yet. Restart or rebuild Amit Chef with the latest code.");
+        }
+        throw new Error(data.detail || "Could not find pantry suggestions.");
+      }
+      if (controller.signal.aborted) return;
+
+      const mealLabel = pantryMeal.options[pantryMeal.selectedIndex].textContent.toLowerCase();
+      pantryStatus.textContent = data.suggestions.length
+        ? `${data.suggestions.length} ${mealLabel} suggestion${data.suggestions.length === 1 ? "" : "s"} using ${data.ingredients.join(", ")}`
+        : "No matching recipes found. Try another meal type or turn off “Use only what I have”.";
+      renderPantrySuggestions(data);
+    } catch (error) {
+      if (error.name !== "AbortError") {
+        pantryStatus.textContent = error.message || "Could not find pantry suggestions.";
+      }
+    } finally {
+      if (pantryRequestController === controller) {
+        pantryRequestController = null;
+        pantrySubmit.disabled = false;
+      }
+    }
+  }
+
+  function renderPantrySuggestions(data) {
+    pantryResults.replaceChildren();
+    if (!data.suggestions.length) {
+      const empty = document.createElement("p");
+      empty.className = "pantry-empty";
+      empty.textContent = "Try adding more ingredients or choosing “Any meal”.";
+      pantryResults.appendChild(empty);
+      return;
+    }
+
+    data.suggestions.forEach((suggestion) => {
+      const card = document.createElement("article");
+      card.className = "pantry-card";
+
+      const title = document.createElement("h3");
+      title.textContent = suggestion.name_en || suggestion.name || "Recipe";
+      card.appendChild(title);
+
+      const time = suggestion.total_time_mins
+        ?? ((suggestion.prep_time_mins || 0) + (suggestion.cook_time_mins || 0) || null);
+      const metadata = [suggestion.cuisine, suggestion.course, time ? `${time} min` : null]
+        .filter(Boolean)
+        .join(" · ");
+      const meta = document.createElement("p");
+      meta.className = "pantry-meta";
+      meta.textContent = metadata;
+      card.appendChild(meta);
+
+      const match = document.createElement("div");
+      match.className = "pantry-match";
+      const matchText = document.createElement("span");
+      matchText.textContent = `${suggestion.match_count} of ${suggestion.ingredient_count} ingredients on hand`;
+      const percent = Math.max(0, Math.min(100, Math.round(suggestion.match_ratio * 100)));
+      const percentText = document.createElement("span");
+      percentText.textContent = `${percent}%`;
+      match.append(matchText, percentText);
+      card.appendChild(match);
+
+      const progress = document.createElement("div");
+      progress.className = "pantry-progress";
+      progress.setAttribute("role", "progressbar");
+      progress.setAttribute("aria-label", "Pantry ingredient match");
+      progress.setAttribute("aria-valuemin", "0");
+      progress.setAttribute("aria-valuemax", "100");
+      progress.setAttribute("aria-valuenow", String(percent));
+      const progressFill = document.createElement("span");
+      progressFill.style.width = `${percent}%`;
+      progress.appendChild(progressFill);
+      card.appendChild(progress);
+
+      appendPantryTags(card, "You have", suggestion.matched_ingredients, "pantry-tag-have");
+      if (!pantryUseOnly.checked) {
+        appendPantryTags(card, "Still needed", suggestion.missing_ingredients, "pantry-tag-missing");
+      }
+
+      const cookButton = document.createElement("button");
+      cookButton.className = "pantry-card-action";
+      cookButton.type = "button";
+      cookButton.textContent = "Get this recipe";
+      cookButton.addEventListener("click", () => {
+        const dish = suggestion.name_en || suggestion.name || "this dish";
+        const pantryList = data.ingredients.join(", ");
+        userInput.value = `Give me a full recipe for ${dish}. I have ${pantryList}.`;
+        closePantryMode();
+        autoResize.call(userInput);
+        sendMessage();
+      });
+      card.appendChild(cookButton);
+      pantryResults.appendChild(card);
+    });
+  }
+
+  function appendPantryTags(card, label, values, tagClass) {
+    if (!values.length) return;
+    const heading = document.createElement("p");
+    heading.className = "pantry-match";
+    heading.textContent = label;
+    card.appendChild(heading);
+
+    const tags = document.createElement("div");
+    tags.className = "pantry-tags";
+    values.forEach((value) => {
+      const tag = document.createElement("span");
+      tag.className = `pantry-tag ${tagClass}`;
+      tag.textContent = value;
+      tags.appendChild(tag);
+    });
+    card.appendChild(tags);
+  }
+
+  function autoResize() {
+    this.style.height = "auto";
+    this.style.height = this.scrollHeight + "px";
+  }
+
+  /* ---------- Sessions ---------- */
+  async function loadSessions() {
+    try {
+      const res = await fetch("/sessions");
+      sessions = await res.json();
+      renderSessions();
+    } catch (e) {
+      console.error("load sessions failed", e);
+    }
+  }
+
+  function renderSessions() {
+    sessionsList.innerHTML = "";
+    sessions.forEach((s) => {
+      const el = document.createElement("div");
+      el.className = "session-item" + (currentSessionId === s.session_id ? " active" : "");
+      const title = document.createElement("div");
+      title.className = "session-title";
+      title.textContent = s.title || "New Chat";
+      const time = document.createElement("div");
+      time.className = "session-time";
+      time.textContent = formatTime(s.last_active);
+      const actions = document.createElement("div");
+      actions.className = "session-actions";
+      const deleteButton = document.createElement("button");
+      deleteButton.className = "icon-btn delete";
+      deleteButton.title = "Delete";
+      deleteButton.textContent = "✕";
+      deleteButton.addEventListener("click", (event) => {
+        event.stopPropagation();
+        deleteSession(s.session_id);
+      });
+      actions.appendChild(deleteButton);
+      el.append(title, time, actions);
+      el.addEventListener("click", () => selectSession(s.session_id));
+      sessionsList.appendChild(el);
+    });
+  }
+
+  async function selectSession(sessionId) {
+    if (currentSessionId === sessionId) return;
+    if (isGenerating) stopGeneration();
+    currentSessionId = sessionId;
+    renderSessions();
+    chatArea.replaceChildren(emptyState);
+    showEmpty();
+    try {
+      const res = await fetch(`/chat/${encodeURIComponent(sessionId)}`);
+      const msgs = await res.json();
+      if (currentSessionId !== sessionId) return;
+      if (msgs && msgs.length > 0) {
+        hideEmpty();
+        msgs.forEach((m) => appendMessage(m.role, m.content, false));
+        const firstUser = msgs.find((m) => m.role === "user");
+        if (firstUser) {
+          currentTitle.textContent = firstUser.content.length > 40 ? firstUser.content.slice(0, 40) + "…" : firstUser.content;
+          currentSub.textContent = msgs.length + " messages";
+        }
+      }
+    } catch (e) {
+      console.error("load history failed", e);
+    }
+    scrollBottom();
+  }
+
+  async function newChat() {
+    if (isGenerating) stopGeneration();
+    currentSessionId = null;
+    chatArea.replaceChildren(emptyState);
+    showEmpty();
+    currentTitle.textContent = "New Chat";
+    currentSub.textContent = "Ask in English, Nepali, or Romanized Nepali";
+    userInput.value = "";
+    userInput.style.height = "auto";
+    await loadSessions();
+    closeSidebar();
+  }
+
+  async function deleteSession(sessionId) {
+    if (!confirm("Delete this conversation?")) return;
+    try {
+      const res = await fetch(`/chat/${encodeURIComponent(sessionId)}`, { method: "DELETE" });
+      if (!res.ok) throw new Error("delete failed");
+      sessions = sessions.filter((s) => s.session_id !== sessionId);
+      renderSessions();
+      if (currentSessionId === sessionId) {
+        newChat();
+      }
+    } catch (e) {
+      alert("Could not delete session");
+    }
+  }
+
+  async function clearCurrent() {
+    if (!currentSessionId) return;
+    if (!confirm("Clear this conversation?")) return;
+    try {
+      const res = await fetch(`/chat/${encodeURIComponent(currentSessionId)}`, { method: "DELETE" });
+      if (!res.ok) throw new Error("clear failed");
+      chatArea.innerHTML = "";
+      showEmpty();
+      sessions = sessions.map((s) => s.session_id === currentSessionId ? { ...s, msg_count: 0, last_active: new Date().toISOString(), title: "New Chat" } : s);
+      renderSessions();
+      currentTitle.textContent = "New Chat";
+      currentSub.textContent = "Ask in English, Nepali, or Romanized Nepali";
+    } catch (e) {
+      alert("Could not clear");
+    }
+  }
+
+  /* ---------- Messaging ---------- */
+  async function sendMessage() {
+    const text = userInput.value.trim();
+    if (!text || isGenerating) return;
+
+    userInput.value = "";
+    userInput.style.height = "auto";
+    isGenerating = true;
+    btnSend.style.display = "none";
+    btnStop.style.display = "flex";
+
+    hideEmpty();
+    appendMessage("user", text, true);
+
+    const assistantEl = appendMessage("assistant", "", true);
+    const bubble = assistantEl.querySelector(".bubble");
+
+    try {
+      abortController = new AbortController();
+      const res = await fetch("/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message: text, session_id: currentSessionId }),
+        signal: abortController.signal,
+      });
+      if (!res.ok) throw new Error("Server error " + res.status);
+      const data = await res.json();
+
+      if (data.session_id) {
+        currentSessionId = data.session_id;
+        if (!sessions.find((s) => s.session_id === currentSessionId)) {
+          // Ask backend for a nice title
+          try {
+            const tres = await fetch("/chat/title", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ message: text, session_id: currentSessionId }),
+            });
+            const tdata = await tres.json();
+            sessions.unshift({ session_id: currentSessionId, title: tdata.title || text.slice(0, 40), msg_count: 0, last_active: data.created_at });
+          } catch (e) {
+            sessions.unshift({ session_id: currentSessionId, title: text.slice(0, 40), msg_count: 0, last_active: data.created_at });
+          }
+          renderSessions();
+        }
+      }
+
+      const full = data.message || "";
+      let i = 0;
+      const step = () => {
+        i += 18;
+        bubble.textContent = full.slice(0, i);
+        if (i < full.length) {
+          setTimeout(step, 8);
+          scrollBottom();
+        } else {
+          bubble.innerHTML = renderMarkdown(full);
+          scrollBottom();
+        }
+      };
+      step();
+
+      currentTitle.textContent = text.length > 40 ? text.slice(0, 40) + "…" : text;
+      currentSub.textContent = "Amit Chef";
+    } catch (e) {
+      if (e.name === "AbortError") {
+        bubble.textContent = "Stopped.";
+      } else {
+        bubble.textContent = "Sorry, something went wrong. Please try again.";
+      }
+    } finally {
+      isGenerating = false;
+      abortController = null;
+      btnSend.style.display = "flex";
+      btnStop.style.display = "none";
+      scrollBottom();
+      await loadSessions();
+    }
+  }
+
+  function stopGeneration() {
+    if (abortController) abortController.abort();
+  }
+
+  function appendMessage(role, content, persist) {
+    const wrap = document.createElement("div");
+    wrap.className = "msg " + role;
+    const avatar = document.createElement("div");
+    avatar.className = "avatar";
+    avatar.textContent = role === "user" ? "Y" : "A";
+    avatar.title = role === "user" ? "You" : "Amit Chef";
+    const bubble = document.createElement("div");
+    bubble.className = "bubble";
+    if (role === "assistant" && content) {
+      bubble.innerHTML = renderMarkdown(content);
+    } else {
+      bubble.textContent = content;
+      if (role === "user") bubble.style.whiteSpace = "pre-wrap";
+    }
+    const meta = document.createElement("div");
+    meta.className = "msg-meta";
+    meta.textContent = role === "assistant" ? "Amit Chef" : "You";
+    const col = document.createElement("div");
+    col.appendChild(bubble);
+    col.appendChild(meta);
+    wrap.appendChild(avatar);
+    wrap.appendChild(col);
+    chatArea.appendChild(wrap);
+    scrollBottom();
+    return wrap;
+  }
+
+  function escapeHtml(str) {
+    return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+
+  function renderMarkdown(text) {
+    if (!text) return "";
+    // Extract code fences first
+    const codeBlocks = [];
+    let s = text.replace(/```([\w-]*)\n?([\s\S]*?)```/g, (_, lang, code) => {
+      const idx = codeBlocks.length;
+      codeBlocks.push(`<pre><code>${escapeHtml(code.trim())}</code></pre>`);
+      return `\n%%CODEBLOCK${idx}%%\n`;
+    });
+    s = escapeHtml(s);
+
+    // Inline formatting
+    s = s.replace(/`([^`]+)`/g, '<code>$1</code>');
+    s = s.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+    s = s.replace(/(^|[^\*])\*(?!\s)(.+?)(?<!\s)\*(?!\*)/g, '$1<em>$2</em>');
+
+    const lines = s.split(/\n/);
+    let out = [];
+    let inUl = false, inOl = false;
+    const splitTableRow = (line) => {
+      const trimmed = line.trim().replace(/^\|/, "").replace(/\|$/, "");
+      return trimmed.split(/(?<!\\)\|/).map((cell) => cell.trim().replace(/\\\|/g, "|"));
+    };
+    const isTableSeparator = (cells) => (
+      cells.length > 1 && cells.every((cell) => /^:?-{3,}:?$/.test(cell.replace(/\s/g, "")))
+    );
+    const closeLists = () => {
+      if (inUl) { out.push('</ul>'); inUl = false; }
+      if (inOl) { out.push('</ol>'); inOl = false; }
+    };
+
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      const trimmed = line.trim();
+
+      if (/^%%CODEBLOCK\d+%%$/.test(trimmed)) {
+        closeLists();
+        const idx = Number(trimmed.match(/\d+/)[0]);
+        out.push(codeBlocks[idx]);
+        continue;
+      }
+      if (!trimmed) {
+        closeLists();
+        continue;
+      }
+      const headerCells = splitTableRow(trimmed);
+      const separatorCells = i + 1 < lines.length ? splitTableRow(lines[i + 1]) : [];
+      if (
+        headerCells.length > 1 &&
+        headerCells.length === separatorCells.length &&
+        isTableSeparator(separatorCells)
+      ) {
+        closeLists();
+        const alignments = separatorCells.map((cell) => {
+          const clean = cell.replace(/\s/g, "");
+          if (clean.startsWith(":") && clean.endsWith(":")) return "align-center";
+          return clean.endsWith(":") ? "align-right" : "";
+        });
+        const renderCells = (cells, tag) => {
+          const padded = cells.slice(0, headerCells.length);
+          while (padded.length < headerCells.length) padded.push("");
+          return `<tr>${padded.map((cell, index) => (
+            `<${tag}${alignments[index] ? ` class="${alignments[index]}"` : ""}>${cell}</${tag}>`
+          )).join("")}</tr>`;
+        };
+        const rows = [];
+        let rowIndex = i + 2;
+        while (rowIndex < lines.length && lines[rowIndex].trim() && lines[rowIndex].includes("|")) {
+          rows.push(renderCells(splitTableRow(lines[rowIndex]), "td"));
+          rowIndex += 1;
+        }
+        out.push(
+          `<div class="md-table-wrap"><table class="md-table"><thead>${renderCells(headerCells, "th")}</thead>`
+          + `<tbody>${rows.join("")}</tbody></table></div>`
+        );
+        i = rowIndex - 1;
+        continue;
+      }
+      const h = trimmed.match(/^(#{1,3})\s+(.*)$/);
+      if (h) {
+        closeLists();
+        const level = h[1].length;
+        const tag = level === 1 ? 'h3' : level === 2 ? 'h4' : 'h4';
+        out.push(`<${tag} class="md-h">${h[2]}</${tag}>`);
+        continue;
+      }
+      if (/^(-{3,}|\*{3,})$/.test(trimmed)) {
+        closeLists();
+        out.push('<hr class="md-hr">');
+        continue;
+      }
+      const bq = trimmed.match(/^&gt;\s?(.*)$/);
+      if (bq) {
+        closeLists();
+        out.push(`<blockquote class="md-quote">${bq[1]}</blockquote>`);
+        continue;
+      }
+      const ul = trimmed.match(/^[-*]\s+(.*)$/);
+      if (ul) {
+        if (inOl) { out.push('</ol>'); inOl = false; }
+        if (!inUl) { out.push('<ul class="md-list">'); inUl = true; }
+        out.push(`<li>${ul[1]}</li>`);
+        continue;
+      }
+      const ol = trimmed.match(/^\d+[.)]\s+(.*)$/);
+      if (ol) {
+        if (inUl) { out.push('</ul>'); inUl = false; }
+        if (!inOl) { out.push('<ol class="md-list md-ol">'); inOl = true; }
+        out.push(`<li>${ol[1]}</li>`);
+        continue;
+      }
+      closeLists();
+      out.push(`<p>${trimmed}</p>`);
+    }
+    closeLists();
+    return out.join('\n');
+  }
+
+  function formatBubble(el, rawText) {
+    el.innerHTML = renderMarkdown(rawText);
+  }
+
+  function showEmpty() { emptyState.style.display = "flex"; }
+  function hideEmpty() { emptyState.style.display = "none"; }
+
+  function scrollBottom() {
+    setTimeout(() => chatArea.scrollTop = chatArea.scrollHeight, 50);
+  }
+
+  function formatTime(iso) {
+    if (!iso) return "";
+    const d = new Date(iso);
+    const now = new Date();
+    if (d.toDateString() === now.toDateString()) return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    return d.toLocaleDateString([], { month: "short", day: "numeric" });
+  }
+
+  /* ---------- UI toggles ---------- */
+  function toggleSidebar() { sidebar.classList.toggle("open"); overlay.classList.toggle("open"); }
+  function closeSidebar() { sidebar.classList.remove("open"); overlay.classList.remove("open"); }
+
+  /* ---------- Boot ---------- */
+  init();
+</script>
+
+</body>
+</html>
